@@ -203,8 +203,12 @@ export const keyClean = () => Session.keyClean();
 export function useVault() { return useSyncExternalStore(vault.subscribe, vault.get, () => vault.get()); }
 export function useUnlocked() { return !!useVault().key; }
 
+/** WebAuthn needs a secure context, which means https — or localhost, while you develop. */
 export const bioSupported = () =>
-  typeof window !== "undefined" && !!window.PublicKeyCredential && !!navigator.credentials && location.protocol === "https:" || (typeof location !== "undefined" && location.hostname === "localhost");
+  typeof window !== "undefined"
+  && !!window.PublicKeyCredential
+  && !!navigator.credentials
+  && (location.protocol === "https:" || location.hostname === "localhost");
 
 /** Asks the authenticator for this vault's PRF bytes. The device checks you first (Face ID, fingerprint). */
 async function prfSecret(credId: string): Promise<string> {

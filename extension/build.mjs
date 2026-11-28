@@ -9,9 +9,11 @@ import { deflateRawSync, crc32 } from "node:zlib";
 import { join } from "node:path";
 
 const OUT = "extension/dist";
+// Chrome runs the background as an ES module service worker; Firefox runs it as a plain
+// background script, so there it is bundled as one file with no imports to resolve.
 const TARGETS = [
-  { name: "chrome", manifest: "extension/manifest.chrome.json" },
-  { name: "firefox", manifest: "extension/manifest.firefox.json" },
+  { name: "chrome", manifest: "extension/manifest.chrome.json", backgroundFormat: "esm" },
+  { name: "firefox", manifest: "extension/manifest.firefox.json", backgroundFormat: "iife" },
 ];
 
 await rm(OUT, { recursive: true, force: true });
@@ -19,28 +21,11 @@ await rm(OUT, { recursive: true, force: true });
 for (const t of TARGETS) {
   const dir = join(OUT, t.name);
   await mkdir(dir, { recursive: true });
-  await build({
-    entryPoints: ["extension/src/background.ts", "extension/src/content.ts", "extension/src/popup.ts"],
-    outdir: dir,
-    bundle: true,
-    format: "esm",
-    target: "es2022",
-    platform: "browser",
-    legalComments: "none",
-    logLevel: "warning",
-  });
-  // The content script can't be a module in either browser, so it is bundled again as a plain file.
-  await build({
-    entryPoints: ["extension/src/content.ts"],
-    outfile: join(dir, "content.js"),
-    bundle: true,
-    format: "iife",
-    target: "es2022",
-    platform: "browser",
-    legalComments: "none",
-    logLevel: "warning",
-    allowOverwrite: true,
-  });
+  const common = { bundle: true, target: "es2022", platform: "browser", legalComments: "none", logLevel: "warning" };
+  await build({ ...common, entryPoints: ["extension/src/popup.ts"], outfile: join(dir, "popup.js"), format: "esm" });
+  await build({ ...common, entryPoints: ["extension/src/background.ts"], outfile: join(dir, "background.js"), format: t.backgroundFormat });
+  // A content script is never a module, in either browser.
+  await build({ ...common, entryPoints: ["extension/src/content.ts"], outfile: join(dir, "content.js"), format: "iife" });
   await cp("extension/static/popup.html", join(dir, "popup.html"));
   await cp("extension/static/popup.css", join(dir, "popup.css"));
   await cp("extension/static/icon-48.png", join(dir, "icon-48.png"));
