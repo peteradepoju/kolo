@@ -4,3 +4,4 @@ extension/dist
 .env.local
 .DS_Store
 *.tsbuildinfo
+smoke-*.png
