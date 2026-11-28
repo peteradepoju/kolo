@@ -35,6 +35,13 @@ for (const t of TARGETS) {
   console.log(`extension: ${t.name} → ${dir}`);
 }
 
+/** The modification time, in the packed MS-DOS form a zip entry carries (date in the high half). */
+function dosTime(d = new Date()) {
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (Math.floor(d.getSeconds() / 2));
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  return ((date << 16) >>> 0) | time;
+}
+
 /** A small store/deflate zip writer, so the build needs no extra dependency. */
 async function zip(dir, outFile) {
   const { readdir, stat } = await import("node:fs/promises");
@@ -57,7 +64,7 @@ async function zip(dir, outFile) {
     local.writeUInt16LE(20, 4);
     local.writeUInt16LE(0, 6);
     local.writeUInt16LE(method, 8);
-    local.writeUInt32LE(0, 10);
+    local.writeUInt32LE(dosTime(), 10);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(body.length, 18);
     local.writeUInt32LE(data.length, 22);
@@ -68,6 +75,7 @@ async function zip(dir, outFile) {
     dirEntry.writeUInt16LE(20, 4);
     dirEntry.writeUInt16LE(20, 6);
     dirEntry.writeUInt16LE(method, 10);
+    dirEntry.writeUInt32LE(dosTime(), 12);
     dirEntry.writeUInt32LE(crc, 16);
     dirEntry.writeUInt32LE(body.length, 20);
     dirEntry.writeUInt32LE(data.length, 24);
