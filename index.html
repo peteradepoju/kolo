@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kolo</title>
+    <meta name="description" content="Your passwords, cards, IDs and private files, locked with one master password and kept in your own Google Drive. No server." />
+    <meta name="theme-color" content="#F6F4EF" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon-192.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      try { var t = localStorage.getItem("kolo:theme"); if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+    </script>
+    <style>body{background:#F6F4EF}@media (prefers-color-scheme:dark){html:not([data-theme=light]) body{background:#0E1016}}html[data-theme=dark] body{background:#0E1016}</style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Kolo needs JavaScript: all the encryption happens in your browser.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

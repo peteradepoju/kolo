@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kolo — privacy</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1.25rem; color: #16151B; background: #F6F4EF; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  code { background: #EEEAE1; padding: .1em .3em; border-radius: 4px; }
+  @media (prefers-color-scheme: dark) { body { background: #0E1016; color: #ECEAF2; } code { background: #1E222D; } }
+</style>
+</head>
+<body>
+<h1>Privacy</h1>
+<p>Kolo is a password manager that runs entirely in your browser. There is no Kolo server, no account with Kolo, and no analytics of any kind.</p>
+
+<h2>What Kolo stores, and where</h2>
+<p>Your vault is encrypted on your device with a key derived from your master password (PBKDF2-SHA-256, 600,000 rounds, wrapping an AES-GCM-256 key). The encrypted result is kept in your browser's storage and, if you connect Google Drive, in a <code>Kolo</code> folder in <em>your own</em> Drive. Nobody else receives it. The master password is never stored or transmitted, and cannot be recovered.</p>
+
+<h2>What Kolo asks Google for</h2>
+<p>One permission: <code>drive.file</code>. That lets Kolo see only the files it created itself — it cannot read the rest of your Drive, your mail or your calendar. Sign-in is used to find your own encrypted files again, nothing more.</p>
+
+<h2>Requests Kolo makes</h2>
+<p>Only two kinds. First, Google Drive and Google sign-in, as described above. Second, if you switch on breach checking, Kolo sends the first five characters of a password's SHA-1 hash to Have I Been Pwned and compares the returned list on your device; the password itself, and which account it belongs to, never leave your browser. Kolo does not fetch website icons, fonts at runtime, or anything else from third parties.</p>
+
+<h2>Deleting everything</h2>
+<p>Settings → Forget this device clears the vault from the browser. Deleting the <code>Kolo</code> folder in your Drive removes the synced copy. There is nowhere else to ask.</p>
+
+<p style="margin-top:2.5rem"><a href=".">Back to Kolo</a></p>
+</body>
+</html>
