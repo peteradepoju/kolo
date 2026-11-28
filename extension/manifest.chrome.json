@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Kolo",
+  "version": "0.1.0",
+  "description": "Fills logins from your Kolo vault, and offers to save new ones. Encrypted in your browser, synced through your own Google Drive.",
+  "permissions": ["storage", "alarms", "identity", "activeTab", "scripting"],
+  "host_permissions": ["https://www.googleapis.com/*", "https://accounts.google.com/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Kolo" },
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false }],
+  "icons": { "48": "icon-48.png", "128": "icon-128.png" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}
