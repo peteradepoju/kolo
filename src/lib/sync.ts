@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { type DataSet, slimTombstones } from "./crdt";
 import { createFile, download, ensureFolder, findFiles, trashFile, updateFile } from "./drive";
 import { AuthNeeded, googleState, hasToken, isConnected, resumeOnNextTap } from "./google";
-import type { KeyRecord } from "./crypto";
+import { type AnyKeyRecord, isLegacy } from "./crypto";
 import { applyRemote, DEVICE, flush, onLocalChange, snapshot } from "./store";
 import { keyClean, keyDirty, vault } from "./vault";
 import { uploadPending } from "./files";
@@ -43,23 +43,30 @@ const STALE_MS = 60 * 86400_000;
 const KEY_NAME = "vault-key.json";
 
 /** True when Drive holds a vault for this account — what a brand-new device needs to know. */
-export async function remoteKeyRecord(): Promise<KeyRecord | null> {
+export async function remoteKeyRecord(): Promise<AnyKeyRecord | null> {
   const m = loadMeta();
   if (!m.root) m.root = await ensureFolder("Kolo", null, "root");
   const found = await findFiles(`'${m.root}' in parents and name='${KEY_NAME}' and trashed=false`);
   if (!found.length) { saveMeta(m); return null; }
   m.keyFile = found[0].id;
   saveMeta(m);
-  try { return (await (await download(found[0].id)).json()) as KeyRecord; } catch { return null; }
+  try { return (await (await download(found[0].id)).json()) as AnyKeyRecord; } catch { return null; }
 }
 
 async function syncKeyRecord(m: Meta) {
-  // Pull first: a new device has no wrapped key of its own yet.
-  if (!vault.rec) {
-    const remote = await remoteKeyRecord();
-    if (remote?.wrapped_key) { await vault.setRecord(remote, { upload: false }); keyClean(); }
-    return;
+  // Always look, so a key changed or rotated on another device reaches this one. The record is
+  // only taken when its counter is at least this device's: an older copy — a restored backup, a
+  // tampered file — cannot put a retired key or an old password back in charge (vault.ts).
+  const remote = await remoteKeyRecord();
+  if (remote) {
+    const carries = isLegacy(remote) ? !!remote.wrapped_key : !!remote.main?.wrapped_key;
+    if (carries) {
+      const what = await vault.acceptRemote(remote);
+      if (what === "taken") keyClean();
+      if (what === "stale") set({ detail: "Drive holds an older key record; this device's is newer" });
+    }
   }
+  if (!vault.rec) return;
   if (!keyDirty()) return;
   const body = new Blob([JSON.stringify(vault.rec, null, 2)], { type: "application/json" });
   if (!m.keyFile) {

@@ -7,6 +7,12 @@ export interface StoredFile {
   id: string;            // the name of the encrypted blob in Drive and on the device
   driveId?: string;      // where it ended up in Drive (absent until it has been uploaded)
   iv: string;            // this file's own IV
+  /**
+   * This file's own key, base64, kept inside the sealed item. Rotating the vault key then costs
+   * nothing for files. Files written before this have no key and were encrypted with the vault
+   * key of their day, which is kept in the key record's keyring so they still open.
+   */
+  key?: string;
   name: string;
   mime: string;
   size: number;          // the plaintext size, in bytes

@@ -1,6 +1,6 @@
-import { Fingerprint, KeyRound, Lock, ShieldCheck, Delete } from "lucide-react";
+import { Fingerprint, KeyRound, LifeBuoy, Lock, ShieldCheck, Delete } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { strength, STRENGTH_WORDS } from "../lib/crypto";
+import { hasRecovery, strength, STRENGTH_WORDS } from "../lib/crypto";
 import { connect, useGoogle } from "../lib/google";
 import { remoteKeyRecord, syncNow } from "../lib/sync";
 import { useVault, vault } from "../lib/vault";
@@ -109,7 +109,7 @@ function Setup({ onBack }: { onBack: () => void }) {
 function Unlock() {
   const { rec, shortcuts } = useVault();
   const [pw, setPw] = useState(""), [busy, setBusy] = useState(false), [wrong, setWrong] = useState(false);
-  const [mode, setMode] = useState<"password" | "pin">(shortcuts.pin ? "pin" : "password");
+  const [mode, setMode] = useState<"password" | "pin" | "recovery">(shortcuts.pin ? "pin" : "password");
   const bioTried = useRef(false);
 
   // If this device has a fingerprint set up, offer it straight away rather than making you ask.
@@ -128,7 +128,21 @@ function Unlock() {
 
   return (
     <Frame title="Welcome back" sub={rec?.hint ? `Hint: ${rec.hint}` : undefined}>
-      {mode === "pin" && shortcuts.pin ? (
+      {mode === "recovery" ? (
+        <form onSubmit={e => { e.preventDefault(); void open(() => vault.unlockWithRecoveryKey(pw)); }} className="space-y-3">
+          <p className="text-[12.5px] text-muted">
+            Type the key from your printed recovery kit. Spacing and case don&apos;t matter.
+          </p>
+          <textarea autoFocus value={pw} onChange={e => setPw(e.target.value)} rows={3} placeholder="KOLO-XXXXX-XXXXX-…"
+            aria-label="Recovery key" className={`field secret text-[14px] ${wrong ? "shake border-danger" : ""}`} />
+          <Button type="submit" variant="primary" className="h-12 w-full" disabled={busy || !pw}>
+            {busy ? <><Spinner size={16} /> Unlocking…</> : "Unlock with the kit"}
+          </Button>
+          <p className="text-[11.5px] text-faint">
+            Afterwards, set a new master password in Settings — anyone holding this sheet can open the vault.
+          </p>
+        </form>
+      ) : mode === "pin" && shortcuts.pin ? (
         <PinPad digits={shortcuts.pin.digits} busy={busy} wrong={wrong} onDone={pin => void open(() => vault.unlockWithPin(pin))} />
       ) : (
         <form onSubmit={e => { e.preventDefault(); void open(() => vault.unlockWithPassword(pw)); }} className="space-y-3">
@@ -144,8 +158,14 @@ function Unlock() {
           </button>
         )}
         {shortcuts.pin && (
-          <button className="text-muted hover:text-fg" onClick={() => { setWrong(false); setMode(m => (m === "pin" ? "password" : "pin")); }}>
+          <button className="text-muted hover:text-fg" onClick={() => { setWrong(false); setPw(""); setMode(m => (m === "pin" ? "password" : "pin")); }}>
             {mode === "pin" ? "Use the master password instead" : "Use the quick PIN instead"}
+          </button>
+        )}
+        {hasRecovery(rec) && (
+          <button className="inline-flex items-center gap-1.5 text-muted hover:text-fg"
+            onClick={() => { setWrong(false); setPw(""); setMode(m => (m === "recovery" ? "password" : "recovery")); }}>
+            <LifeBuoy size={14} /> {mode === "recovery" ? "Back to the master password" : "I've forgotten it — use my recovery kit"}
           </button>
         )}
       </div>

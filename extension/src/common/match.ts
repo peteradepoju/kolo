@@ -37,8 +37,37 @@ export function registrable(host: string): string {
  */
 export const sameSite = (a: string, b: string) => !!a && !!b && registrable(a) === registrable(b);
 
-/** The logins saved for this page, best match first. */
+/**
+ * Why a page is not safe to fill into. Kolo refuses rather than warns: a password manager that
+ * types a password into the wrong place is worse than one that does nothing.
+ */
+export type Refusal = "not-a-web-page" | "insecure" | "look-alike-name";
+
+export function refuseToFill(pageUrl: string): Refusal | null {
+  let url: URL;
+  try { url = new URL(pageUrl); } catch { return "not-a-web-page"; }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return "not-a-web-page";
+  if (url.protocol !== "https:") {
+    // http://localhost is where people develop; everything else in the clear is a trap.
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+    if (!(url.protocol === "http:" && local)) return "insecure";
+  }
+  // A name written in another alphabet can be drawn to look exactly like a familiar one
+  // (аррӏе.com in Cyrillic). The browser shows it as punycode; a saved item never matches that,
+  // but refusing outright means a near-miss can't be filled by accident either.
+  if (url.hostname.split(".").some(part => part.startsWith("xn--"))) return "look-alike-name";
+  return null;
+}
+
+export const REFUSAL_TEXT: Record<Refusal, string> = {
+  "not-a-web-page": "This isn't a web page Kolo can fill.",
+  insecure: "This page isn't using HTTPS, so anything typed into it travels in the clear.",
+  "look-alike-name": "This site's name is written in another alphabet and may be imitating a site you know.",
+};
+
+/** The logins saved for this page, best match first. Empty when the page is refused outright. */
 export function matches(entries: Entry[], pageUrl: string): Entry[] {
+  if (refuseToFill(pageUrl)) return [];
   let host: string;
   try { host = new URL(pageUrl).hostname; } catch { return []; }
   const out = entries.filter(e => {

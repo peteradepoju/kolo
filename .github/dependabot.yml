@@ -1,0 +1,14 @@
+# Kolo's dependencies are few on purpose, and one of them (hash-wasm) is in the crypto path.
+# Weekly, grouped, so an update is one pull request to read rather than ten to rubber-stamp.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

@@ -1,4 +1,5 @@
 import { b64, unb64, unlockVaultKey } from "../../../src/lib/crypto";
+import { setKeyRecord } from "./store";
 import { api } from "./auth";
 import { keyRecord } from "./store";
 
@@ -24,7 +25,10 @@ export async function sessionKey(): Promise<CryptoKey | null> {
 export async function unlock(password: string): Promise<void> {
   const rec = await keyRecord();
   if (!rec) throw new Error("This browser hasn't got your vault yet — connect Google first");
-  const key = await unlockVaultKey(password, rec).catch(() => { throw new Error("That master password doesn't open this vault"); });
+  const { key, upgrade } = await unlockVaultKey(password, rec).catch(() => { throw new Error("That master password doesn't open this vault"); });
+  // A vault still on the old PBKDF2 scheme moves to Argon2id here too, so whichever client opens
+  // it first does the upgrade and the other picks the new record up on its next sync.
+  if (upgrade) await setKeyRecord(upgrade);
   const raw = new Uint8Array(await crypto.subtle.exportKey("raw", key));
   await api.storage.session.set({ [SESSION_KEY]: b64(raw) });
   raw.fill(0);

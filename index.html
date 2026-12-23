@@ -13,6 +13,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
+      // Kolo must never run inside someone else's frame: a frame can't read this page, but it can
+      // cover it and collect what you type. GitHub Pages can't send X-Frame-Options, so the page
+      // breaks out, and refuses to render if it can't.
+      if (self !== top) { try { top.location = self.location; } catch (e) {} document.documentElement.innerHTML = "<p>Kolo won't run inside a frame. Open it directly.</p>"; }
       try { var t = localStorage.getItem("kolo:theme"); if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
     </script>
     <style>body{background:#F6F4EF}@media (prefers-color-scheme:dark){html:not([data-theme=light]) body{background:#0E1016}}html[data-theme=dark] body{background:#0E1016}</style>

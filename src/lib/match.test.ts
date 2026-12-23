@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matches, registrable, sameSite } from "../../extension/src/common/match";
+import { matches, refuseToFill, registrable, sameSite } from "../../extension/src/common/match";
 import type { Item } from "./model";
 
 // Autofill is where a password manager can be tricked into handing a password to the wrong site,
@@ -53,6 +53,16 @@ describe("matching a page to saved logins", () => {
   it("puts the exact host first when several are saved for one site", () => {
     const two = [login("generic", "https://example.com"), login("exact", "https://accounts.example.com")];
     expect(matches(two, "https://accounts.example.com/login")[0].id).toBe("exact");
+  });
+
+  it("refuses pages that aren't safe to fill into at all", () => {
+    expect(refuseToFill("https://shop.test/login")).toBeNull();
+    expect(refuseToFill("http://localhost:5173/")).toBeNull();          // where you develop
+    expect(refuseToFill("http://shop.test/login")).toBe("insecure");    // in the clear
+    expect(refuseToFill("https://xn--80ak6aa92e.com/")).toBe("look-alike-name");
+    expect(refuseToFill("about:blank")).toBe("not-a-web-page");
+    // And a refused page offers nothing, even when something is saved for that name.
+    expect(matches([login("shop", "https://shop.test")], "http://shop.test/login")).toEqual([]);
   });
 
   it("says nothing for a page that isn't a web page", () => {

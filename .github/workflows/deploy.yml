@@ -30,6 +30,28 @@ jobs:
           # The Google client ID is public, not a secret (there is no client secret in this flow).
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           BASE_PATH: /${{ github.event.repository.name }}/
+      # The fingerprint goes on the run's summary page, where it is public and not quietly
+      # editable. "Settings → Verify this build" in the app must show exactly this.
+      - name: Record what this build is
+        run: |
+          FINGERPRINT=$(node -e "
+            const { createHash } = require('node:crypto');
+            const info = require('./dist/build.json');
+            const canonical = Object.keys(info.files).sort().map(k => k + ' ' + info.files[k]).join('\n');
+            const d = createHash('sha256').update(canonical).digest('hex');
+            console.log(d.match(/.{4}/g).slice(0, 8).join(' ').toUpperCase());
+          ")
+          {
+            echo "### Kolo build fingerprint"
+            echo ""
+            echo '```'
+            echo "$FINGERPRINT"
+            echo '```'
+            echo ""
+            echo "Commit \`${GITHUB_SHA}\`. Open the app, then Settings → Verify this build:"
+            echo "it should show the same fingerprint. If it doesn't, don't unlock your vault."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

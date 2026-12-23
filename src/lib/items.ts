@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { seal, unseal, uuid } from "./crypto";
+import { boxAad, rotateVaultKey, seal, unseal, uuid } from "./crypto";
 import { DEFAULT_PREFS, HISTORY_MAX, type Item, type Prefs, SECRET_FIELD } from "./model";
 import { put, remove, restore, row, rows, snapshot, stampOf, subscribe, useRows } from "./store";
 import { useVault, vault } from "./vault";
@@ -22,7 +22,7 @@ async function decryptAll(key: CryptoKey): Promise<Entry[]> {
     const hit = plain.get(r.id);
     if (hit && hit.stamp === stamp) { out.push({ id: r.id, item: hit.item, stamp }); continue; }
     try {
-      const item = await unseal<Item>(key, r.box);
+      const item = await unseal<Item>(key, r.box, boxAad("items", r.id));
       plain.set(r.id, { stamp, item });
       out.push({ id: r.id, item, stamp });
     } catch {
@@ -76,7 +76,7 @@ export async function saveItem(id: string | null, next: Item): Promise<string> {
     if (secretField && item.fields[secretField]) item.changedAt = Date.now();
   }
   const rid = id ?? uuid();
-  put("items", rid, { box: await seal(key, item) });
+  put("items", rid, { box: await seal(key, item, boxAad("items", rid)) });
   plain.set(rid, { stamp: stampOf("items", rid), item });
   return rid;
 }
@@ -91,7 +91,7 @@ export async function deletedItems(): Promise<Entry[]> {
   const out: Entry[] = [];
   for (const [id, r] of Object.entries(snapshot().items ?? {})) {
     if (r.f.deleted !== true || typeof r.f.box !== "string") continue;
-    try { out.push({ id, item: await unseal<Item>(key, r.f.box as string), stamp: r.t.box ?? "" }); } catch {}
+    try { out.push({ id, item: await unseal<Item>(key, r.f.box as string, boxAad("items", id)), stamp: r.t.box ?? "" }); } catch {}
   }
   return out;
 }
@@ -111,7 +111,7 @@ export function usePrefs(): { prefs: Prefs; setPrefs: (p: Partial<Prefs>) => Pro
       const stamp = stampOf("meta", PREFS_ID);
       if (!r?.box) { setLocal(DEFAULT_PREFS); return; }
       if (prefsCache?.stamp === stamp) { setLocal(prefsCache.prefs); return; }
-      void unseal<Partial<Prefs>>(key, r.box)
+      void unseal<Partial<Prefs>>(key, r.box, boxAad("meta", PREFS_ID))
         .then(p => { const full = { ...DEFAULT_PREFS, ...p }; prefsCache = { stamp, prefs: full }; if (alive) setLocal(full); })
         .catch(() => {});
     };
@@ -124,10 +124,52 @@ export function usePrefs(): { prefs: Prefs; setPrefs: (p: Partial<Prefs>) => Pro
     if (!key2) return;
     const next = { ...prefs, ...patch };
     prefsCache = null;
-    put("meta", PREFS_ID, { box: await seal(key2, next) });
+    put("meta", PREFS_ID, { box: await seal(key2, next, boxAad("meta", PREFS_ID)) });
     setLocal(next);
   };
   return { prefs, setPrefs };
+}
+
+/**
+ * Replaces the vault key and re-seals everything under the new one.
+ *
+ * This is what a password change cannot do: anyone who copied the old key off a lost device keeps
+ * reading the vault until the key itself changes. Afterwards the old key opens nothing that has
+ * been re-sealed — it is kept (wrapped under the new key) only so that files encrypted before
+ * per-file keys arrived still open, and `staleFiles` counts those.
+ */
+export async function rotateVault(password: string, onProgress?: (done: number, total: number) => void): Promise<{ items: number; staleFiles: number }> {
+  const oldKey = vault.key;
+  const record = vault.record;
+  if (!oldKey) throw new Error("Unlock the vault first");
+  if (!record) throw new Error("This vault has to be opened once on this device first");
+
+  const boxes: { coll: "items" | "meta"; id: string; item: unknown }[] = [];
+  for (const coll of ["items", "meta"] as const) {
+    for (const [id, rec] of Object.entries(snapshot()[coll] ?? {})) {
+      const box = rec.f.box;
+      if (typeof box !== "string") continue;
+      try { boxes.push({ coll, id, item: await unseal<unknown>(oldKey, box, boxAad(coll, id)) }); } catch { /* not ours */ }
+    }
+  }
+
+  const { key, record: next } = await rotateVaultKey(password, oldKey, record);
+  let done = 0;
+  for (const b of boxes) {
+    put(b.coll, b.id, { box: await seal(key, b.item, boxAad(b.coll, b.id)) });
+    onProgress?.(++done, boxes.length);
+  }
+  await vault.setRecord(next);
+  vault.unlock(key);
+  await vault.clearShortcuts();        // they wrapped the key that has just been retired
+  plain.clear();
+  prefsCache = null;
+
+  const staleFiles = boxes.reduce((n, b) => {
+    const files = (b.item as Item).files;
+    return n + (Array.isArray(files) ? files.filter(f => !f.key).length : 0);
+  }, 0);
+  return { items: boxes.filter(b => b.coll === "items").length, staleFiles };
 }
 
 /** How old the secret on an item is, in days, or null when it has never been recorded. */

@@ -5,11 +5,15 @@ files — locked with one master password and kept in **your own Google Drive**.
 
 - **No server.** Kolo is plain files on GitHub Pages and runs entirely in your browser. There is no
   Kolo account, no database, no Vercel, no analytics.
-- **Encrypted before it leaves.** Your master password derives the key (PBKDF2-SHA-256, 600,000
-  rounds) that unwraps a 256-bit AES-GCM vault key. Every item and every file is sealed with it on
-  your device. Drive only ever holds ciphertext.
-- **Nobody can open it for you.** Not Google, not the author of this repository. That is the trade:
-  forget the master password and the vault stays shut.
+- **Encrypted before it leaves.** Your master password derives the key (Argon2id, 64 MiB, 3 passes)
+  that unwraps a 256-bit AES-GCM vault key. Every item and every file is sealed with it on your
+  device, bound to the record it belongs to and padded so its length gives nothing away. Drive only
+  ever holds ciphertext.
+- **Checkable.** Every build is reproducible and publishes the hash of every file it made;
+  Settings → Verify this build re-hashes the code in your tab and shows you the same fingerprint
+  the build log printed.
+- **Nobody can open it for you.** Not Google, not the author of this repository. Print a recovery
+  kit and you hold the only way back in; lose both that and the password, and the vault stays shut.
 
 Live: https://peteradepoju.github.io/kolo/
 
@@ -23,7 +27,8 @@ Live: https://peteradepoju.github.io/kolo/
 | Generator | Random passwords or word passphrases, unbiased, with look-alike characters left out |
 | Health | Weak, reused and ageing passwords, with who shares what; optional breach check that never sends a password |
 | History | Previous passwords per item, so a bad change can be undone |
-| Unlocking | Master password, plus fingerprint/face (WebAuthn PRF) or a quick PIN on a device you trust; auto-lock on idle, on background, and ⌘⇧L to lock at once |
+| Unlocking | Master password (Argon2id), plus fingerprint/face (WebAuthn PRF) or a quick PIN on a device you trust; auto-lock on idle, on background, and ⌘⇧L to lock at once |
+| If it goes wrong | A printed recovery kit opens the vault without the password; replacing the vault key re-encrypts everything, so a key copied off a lost device stops working |
 | Sync | Your own Drive, device by device, merged field by field — no edit is lost and a delete never comes back |
 | Bring and take | Import from LastPass, Bitwarden, 1Password and Chrome; restore a Selah vault export; encrypted backups; a readable CSV when you need to leave |
 | Extension | Chrome, Edge and Firefox: fills logins and offers to save new ones, with its own unlock |
@@ -32,12 +37,12 @@ Live: https://peteradepoju.github.io/kolo/
 ## How it is put together
 
 ```
-your master password ──PBKDF2-SHA-256, 600,000 rounds──▶ key-encryption key
-                                                          │ AES-GCM
-                              random 256-bit vault key ◀──┘ (wrapped, kept in Drive and on the device)
-                                      │ AES-GCM, a fresh IV every time
-                                      ▼
-                        every item, every file, every preference
+your master password ──Argon2id, 64 MiB, 3 passes──▶ key-encryption key
+                                                      │ AES-GCM
+                          random 256-bit vault key ◀──┘ (wrapped, kept in Drive and on the device)
+                                  │ AES-GCM, a fresh IV every time, bound to the record
+                                  ▼
+                    every item, every preference, and each file's own key
 ```
 
 What lands in Drive is a `Kolo` folder with the wrapped key, one small JSON file per device holding
@@ -49,7 +54,9 @@ Merging is by hybrid logical clock, item by item ([src/lib/crdt.ts](src/lib/crdt
 devices editing different items never clash and a deleted item can't be resurrected by an older
 copy. Google is asked for exactly one permission, `drive.file`, which can only see files Kolo made.
 
-Read [SECURITY.md](SECURITY.md) for what this does and doesn't protect against.
+[docs/CRYPTO.md](docs/CRYPTO.md) is the specification — what is derived from what, with which
+parameters, and why. [SECURITY.md](SECURITY.md) is the honest list of what this does and does not
+protect against.
 
 ## Run it
 

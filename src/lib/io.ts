@@ -1,4 +1,7 @@
-import { b64, decryptBytes, decryptJson, encryptBytes, type KeyRecord, seal, unlockVaultKey, unseal, unb64, uuid } from "./crypto";
+import {
+  type AnyKeyRecord, b64, boxAad, decryptBytes, decryptJson, encryptBytes, importFileKey, isLegacy, newFileKey,
+  seal, unlockVaultKey, unseal, unb64, uuid,
+} from "./crypto";
 import { idb } from "./idb";
 import { type Item, type Kind, type StoredFile } from "./model";
 import { put, snapshot } from "./store";
@@ -180,7 +183,8 @@ export async function saveImported(items: Item[], onProgress?: (done: number, to
   if (!key) throw new Error("The vault is locked");
   let done = 0;
   for (const item of items) {
-    put("items", uuid(), { box: await seal(key, item) });
+    const id = uuid();
+    put("items", id, { box: await seal(key, item, boxAad("items", id)) });
     onProgress?.(++done, items.length);
   }
   return done;
@@ -192,7 +196,7 @@ export interface Backup {
   format: "kolo-backup";
   v: 1;
   at: string;
-  key: KeyRecord;
+  key: AnyKeyRecord;
   items: { id: string; box: string; deleted?: boolean }[];
   files?: { id: string; bytes: string }[];
 }
@@ -234,8 +238,10 @@ export async function restoreInto(json: unknown, oldPassword: string, onProgress
   const key = vault.key;
   if (!key) throw new Error("Unlock this vault first");
   const b = json as Partial<Backup> & { items?: unknown[]; files?: unknown[] };
-  if (!b?.key?.wrapped_key) throw new Error("That file doesn't carry a vault key — it isn't a Kolo or Selah backup");
-  const oldKey = await unlockVaultKey(oldPassword, b.key as KeyRecord).catch(() => { throw new Error("That master password doesn't open this backup"); });
+  const carries = !!b?.key && (isLegacy(b.key) ? !!b.key.wrapped_key : !!b.key.main?.wrapped_key);
+  if (!carries) throw new Error("That file doesn't carry a vault key — it isn't a Kolo or Selah backup");
+  const { key: oldKey } = await unlockVaultKey(oldPassword, b.key as AnyKeyRecord)
+    .catch(() => { throw new Error("That master password doesn't open this backup"); });
 
   // Selah kept its encrypted files in its own Drive folder and puts their bytes in the transfer
   // file, keyed by the Drive id the item refers to.
@@ -251,7 +257,9 @@ export async function restoreInto(json: unknown, oldPassword: string, onProgress
     if (raw.deleted) { done++; continue; }
     let item: Item | null = null;
     try {
-      item = raw.box ? await unseal<Item>(oldKey, raw.box) : raw.iv && raw.data ? await decryptJson<Item>(oldKey, raw.iv, raw.data) : null;
+      // A Kolo backup's boxes are bound to the record they came from, so they carry their old name.
+      const aad = raw.id?.includes("/") ? boxAad(raw.id.split("/")[0], raw.id.split("/").slice(1).join("/")) : undefined;
+      item = raw.box ? await unseal<Item>(oldKey, raw.box, aad) : raw.iv && raw.data ? await decryptJson<Item>(oldKey, raw.iv, raw.data) : null;
     } catch { item = null; }
     if (!item || !item.kind) { done++; continue; }
     if ((raw.id ?? "").startsWith("meta/")) { done++; continue; }      // preferences: keep this vault's own
@@ -263,17 +271,20 @@ export async function restoreInto(json: unknown, oldPassword: string, onProgress
       const bytes = blobs.get(legacy.driveId ?? f.id);
       if (!bytes) continue;                                            // bytes weren't included
       try {
-        const plainBytes = await decryptBytes(oldKey, f.iv, bytes);
-        const sealedAgain = await encryptBytes(key, plainBytes);
+        const plainBytes = f.key
+          ? await decryptBytes(await importFileKey(f.key), f.iv, bytes)
+          : await decryptBytes(oldKey, f.iv, bytes);
+        const fileKey = newFileKey();                                  // a key of its own, from here on
+        const sealedAgain = await encryptBytes(await importFileKey(fileKey), plainBytes);
         const id = uuid();
         await idb.setBlob(`file:${id}`, new Blob([sealedAgain.bytes], { type: "application/octet-stream" }));
-        nextFiles.push({ id, iv: sealedAgain.iv, name: f.name, mime: f.mime, size: f.size });
+        nextFiles.push({ id, key: fileKey, iv: sealedAgain.iv, name: f.name, mime: f.mime, size: f.size });
         files++;
       } catch { /* a file we can't open is left behind rather than silently mangled */ }
     }
     const id = uuid();
     const saved: Item = { ...item, files: nextFiles.length ? nextFiles : undefined, kind: (item.kind as Kind) };
-    put("items", id, { box: await seal(key, saved) });
+    put("items", id, { box: await seal(key, saved, boxAad("items", id)) });
     for (const f of nextFiles) await queueUpload(id, f.id);
     items++;
     onProgress?.(++done, list.length);

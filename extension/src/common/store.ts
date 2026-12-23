@@ -1,5 +1,5 @@
 import { type Collection, type DataSet, makeStamp, mergeData, setFields, slimTombstones } from "../../../src/lib/crdt";
-import { seal, unseal, uuid, type KeyRecord } from "../../../src/lib/crypto";
+import { type AnyKeyRecord, boxAad, seal, unseal, uuid } from "../../../src/lib/crypto";
 import type { Item } from "../../../src/lib/model";
 import { api } from "./auth";
 import { sessionKey } from "./session";
@@ -17,11 +17,11 @@ export async function loadData(): Promise<DataSet> {
 }
 export const saveData = (data: DataSet) => api.storage.local.set({ [DATA]: data });
 
-export async function keyRecord(): Promise<KeyRecord | null> {
+export async function keyRecord(): Promise<AnyKeyRecord | null> {
   const got = await api.storage.local.get(KEYREC);
-  return (got[KEYREC] as KeyRecord) ?? null;
+  return (got[KEYREC] as AnyKeyRecord) ?? null;
 }
-export const setKeyRecord = (rec: KeyRecord) => api.storage.local.set({ [KEYREC]: rec });
+export const setKeyRecord = (rec: AnyKeyRecord) => api.storage.local.set({ [KEYREC]: rec });
 
 export async function device(): Promise<string> {
   const got = await api.storage.local.get("device");
@@ -53,7 +53,7 @@ export async function items(): Promise<Entry[]> {
   const out: Entry[] = [];
   for (const [id, rec] of Object.entries(data.items ?? {})) {
     if (rec.f.deleted === true || typeof rec.f.box !== "string") continue;
-    try { out.push({ id, item: await unseal<Item>(key, rec.f.box as string) }); } catch { /* another vault's box */ }
+    try { out.push({ id, item: await unseal<Item>(key, rec.f.box as string, boxAad("items", id)) }); } catch { /* another vault's box */ }
   }
   return out;
 }
@@ -65,7 +65,7 @@ export async function saveItem(id: string | null, item: Item): Promise<string> {
   const data = await loadData();
   const coll: Collection = { ...(data.items ?? {}) };
   const rid = id ?? uuid();
-  coll[rid] = setFields(coll[rid], rid, { box: await seal(key, item) }, makeStamp(await device()));
+  coll[rid] = setFields(coll[rid], rid, { box: await seal(key, item, boxAad("items", rid)) }, makeStamp(await device()));
   await saveData({ ...data, items: coll });
   await api.storage.local.set({ dirty: true });
   return rid;

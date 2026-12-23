@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { b64, createVaultKey, encryptBytes, encryptJson, seal, unseal } from "./crypto";
+import { b64, boxAad, createVaultKey, encryptBytes, encryptJson, seal, unseal } from "./crypto";
 import { restoreInto } from "./io";
 import type { Item } from "./model";
 import { _reset, rows, snapshot } from "./store";
@@ -36,6 +36,8 @@ async function openKoloVault(password: string) {
   return key;
 }
 
+const openItem = (key: CryptoKey, id: string, box: string) => unseal<Item>(key, box, boxAad("items", id));
+
 describe("restoring a Selah export", () => {
   beforeEach(() => { _reset({ items: {}, meta: {} }); vault.lock(); });
 
@@ -46,7 +48,7 @@ describe("restoring a Selah export", () => {
     const result = await restoreInto(file, "the old selah password");
     expect(result.items).toBe(2);
 
-    const restored = await Promise.all(rows("items").map(r => unseal<Item>(koloKey, r.box!)));
+    const restored = await Promise.all(rows("items").map(r => openItem(koloKey, r.id, r.box!)));
     expect(restored.map(i => i.title).sort()).toEqual(["GTBank", "NIN"]);
     expect(restored.find(i => i.title === "GTBank")!.fields.password).toBe("s3cret");
   });
@@ -65,12 +67,13 @@ describe("restoring a Selah export", () => {
     const result = await restoreInto(file, "the old selah password");
     expect(result.files).toBe(1);
 
-    const item = await unseal<Item>(koloKey, rows("items")[0].box!);
+    const item = await openItem(koloKey, rows("items")[0].id, rows("items")[0].box!);
     expect(item.files).toHaveLength(1);
     expect(item.files![0]).toMatchObject({ name: "passport.jpg", mime: "image/jpeg" });
     // A fresh id and a fresh IV: the bytes were re-sealed, not merely relabelled.
     expect(item.files![0].id).not.toBe("drive-abc");
     expect(item.files![0].iv).toBeTruthy();
+    expect(item.files![0].key).toBeTruthy();        // and it now carries a key of its own
   });
 
   it("refuses a file that carries no vault key at all", async () => {
@@ -97,12 +100,12 @@ describe("restoring a Selah export", () => {
     const koloKey = await openKoloVault("a kolo password");
     const backup = {
       app: "kolo", format: "kolo-backup", v: 1,
-      key: { ...vault.rec! },
-      items: [{ id: "items/one", box: await seal(koloKey, selahItem({ title: "From a backup" })) }],
+      key: vault.rec!,
+      items: [{ id: "items/one", box: await seal(koloKey, selahItem({ title: "From a backup" }), boxAad("items", "one")) }],
     };
     _reset({ items: {}, meta: {} });
     await restoreInto(backup, "a kolo password");
-    const item = await unseal<Item>(koloKey, rows("items")[0].box!);
+    const item = await openItem(koloKey, rows("items")[0].id, rows("items")[0].box!);
     expect(item.title).toBe("From a backup");
   });
 });

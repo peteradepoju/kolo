@@ -1,4 +1,4 @@
-import { ChevronRight, Download, Fingerprint, FolderOpen, Hash, KeyRound, LogOut, Moon, Puzzle, Trash2, Upload } from "lucide-react";
+import { ChevronRight, Download, Fingerprint, FolderOpen, Hash, KeyRound, LifeBuoy, LogOut, Moon, Puzzle, RefreshCw, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { bioSupported, useVault, vault } from "../lib/vault";
 import { clientId, connect, setClientId, signOut, useGoogle } from "../lib/google";
@@ -9,9 +9,12 @@ import { forgetSyncMeta, rootFolder, syncNow, useSync } from "../lib/sync";
 import { idb } from "../lib/idb";
 import { replaceAll } from "../lib/store";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
-import { strength, STRENGTH_WORDS } from "../lib/crypto";
+import { hasRecovery, strength, STRENGTH_WORDS } from "../lib/crypto";
 import { Button, Modal, PageHeader, Section, Segmented, Spinner, StrengthBar, toast, Toggle, useConfirm } from "./ui";
 import { breachCheckDisabled } from "../lib/hibp-note";
+import { RecoveryKit } from "./recovery";
+import { RotateKey } from "./rotate";
+import { VerifyBuild } from "./verify";
 
 export function SettingsView() {
   const g = useGoogle();
@@ -21,7 +24,7 @@ export function SettingsView() {
   const { items } = useItems();
   const confirm = useConfirm();
   const [theme, setT] = useState<Theme>(getTheme());
-  const [sheet, setSheet] = useState<null | "password" | "pin" | "import" | "restore" | "client">(null);
+  const [sheet, setSheet] = useState<null | "password" | "pin" | "import" | "restore" | "client" | "recovery" | "rotate" | "verify">(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const restoreFile = useRef<HTMLInputElement>(null);
@@ -108,6 +111,16 @@ export function SettingsView() {
               ? <Button onClick={() => void vault.clearShortcut("pin").then(() => toast("PIN removed"))}>Remove</Button>
               : <Button onClick={() => setSheet("pin")}>Set a PIN</Button>}
           </div>
+          <button onClick={() => setSheet("recovery")} className="flex w-full items-center gap-3 p-4 text-left text-[14px] hover:bg-surface-2/50">
+            <LifeBuoy size={16} className="text-muted" />
+            <span className="min-w-0 flex-1">
+              Recovery kit
+              <span className="block text-[12.5px] text-muted">
+                {hasRecovery(rec) ? "Made. A printed key opens this vault if the password is ever lost." : "The way back in if you forget the master password."}
+              </span>
+            </span>
+            <ChevronRight size={15} className="text-faint" />
+          </button>
           <div className="flex items-center justify-between gap-4 p-4">
             <span className="text-[14px]">Lock after</span>
             <select defaultValue={vault.minutes()} onChange={e => { vault.setMinutes(Number(e.target.value)); toast("Saved"); }} aria-label="Lock after" className="field h-10 w-36">
@@ -124,6 +137,32 @@ export function SettingsView() {
             Press ⌘⇧L (or Ctrl+Shift+L) to lock at once.
           </p>
         </div>
+      </Section>
+
+      <Section title="The vault key">
+        <div className="card divide-y divide-[var(--border)]">
+          <button onClick={() => setSheet("rotate")} className="flex w-full items-center gap-3 p-4 text-left text-[14px] hover:bg-surface-2/50">
+            <RefreshCw size={16} className="text-muted" />
+            <span className="min-w-0 flex-1">
+              Replace the vault key
+              <span className="block text-[12.5px] text-muted">
+                After a device is lost: re-encrypts everything, so the old key opens nothing. Changing the password doesn&apos;t do this.
+              </span>
+            </span>
+            <ChevronRight size={15} className="text-faint" />
+          </button>
+          <button onClick={() => setSheet("verify")} className="flex w-full items-center gap-3 p-4 text-left text-[14px] hover:bg-surface-2/50">
+            <ShieldCheck size={16} className="text-muted" />
+            <span className="min-w-0 flex-1">
+              Verify this build
+              <span className="block text-[12.5px] text-muted">Check the code in this tab against the build that published it.</span>
+            </span>
+            <ChevronRight size={15} className="text-faint" />
+          </button>
+        </div>
+        <p className="mt-2 px-1 text-[11.5px] text-faint">
+          Key changed {vault.rotation} {vault.rotation === 1 ? "time" : "times"} · unlocking derives the key with Argon2id (64 MiB, 3 passes).
+        </p>
       </Section>
 
       <Section title="Bring in and take out">
@@ -217,6 +256,9 @@ export function SettingsView() {
         </p>
       </Section>
 
+      <RecoveryKit open={sheet === "recovery"} onClose={() => setSheet(null)} />
+      <RotateKey open={sheet === "rotate"} onClose={() => setSheet(null)} />
+      <VerifyBuild open={sheet === "verify"} onClose={() => setSheet(null)} />
       <ChangePassword open={sheet === "password"} onClose={() => setSheet(null)} />
       <SetPin open={sheet === "pin"} onClose={() => setSheet(null)} />
       <ClientId open={sheet === "client"} onClose={() => setSheet(null)} />

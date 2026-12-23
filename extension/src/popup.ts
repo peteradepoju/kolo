@@ -86,7 +86,12 @@ function unlockForm() {
 async function page() {
   const tab = await currentTab();
   const wrap = el("div", { class: "stack" });
-  const hits = tab?.url?.startsWith("http") ? await send<Hit[]>({ type: "forPage", url: tab.url }) : [];
+  const answer = tab?.url?.startsWith("http") ? await send<Hit[] | { refused: string; why: string }>({ type: "forPage", url: tab.url }) : [];
+  if (!Array.isArray(answer)) {
+    wrap.append(el("p", { class: "err" }, answer.why), el("p", { class: "muted" }, "Kolo won't fill here."));
+    return wrap;
+  }
+  const hits = answer;
 
   if (hits.length) {
     const list = el("ul", { class: "card" });
@@ -95,7 +100,11 @@ async function page() {
         el("div", { class: "who" }, el("div", { class: "title" }, h.title), el("div", { class: "user" }, h.username || "no username")),
         el("button", {
           class: "primary",
-          onclick: async () => { await send({ type: "fill", id: h.id, tabId: tab!.id! }); window.close(); },
+          onclick: async () => {
+            const r = await send<{ ok: boolean; why?: string }>({ type: "fill", id: h.id, tabId: tab!.id! });
+            if (!r.ok) { wrap.append(el("p", { class: "err" }, r.why ?? "Kolo wouldn't fill that here.")); return; }
+            window.close();
+          },
         }, "Fill"),
       )));
     }

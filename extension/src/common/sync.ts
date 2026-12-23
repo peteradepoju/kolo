@@ -1,8 +1,8 @@
 import type { DataSet } from "../../../src/lib/crdt";
-import type { KeyRecord } from "../../../src/lib/crypto";
+import { type AnyKeyRecord, isLegacy } from "../../../src/lib/crypto";
 import { api, NeedsSignIn } from "./auth";
 import { createFile, download, ensureFolder, findFiles, updateFile } from "./drive";
-import { device, isDirty, markClean, mergeIn, setKeyRecord, snapshotForUpload } from "./store";
+import { device, isDirty, keyRecord, markClean, mergeIn, setKeyRecord, snapshotForUpload } from "./store";
 
 // The same folder, the same file names and the same merge as the web app — the extension is just
 // another device. Everything it sends and receives is already sealed, so it syncs whether or not
@@ -29,8 +29,15 @@ export async function sync(interactive = false): Promise<SyncResult> {
     const keyFiles = await findFiles(`'${m.root}' in parents and name='${KEY_NAME}' and trashed=false`);
     if (keyFiles.length) {
       try {
-        const rec = (await (await download(keyFiles[0].id)).json()) as KeyRecord;
-        if (rec?.wrapped_key) await setKeyRecord(rec);
+        const rec = (await (await download(keyFiles[0].id)).json()) as AnyKeyRecord;
+        const carries = rec && (isLegacy(rec) ? !!rec.wrapped_key : !!rec.main?.wrapped_key);
+        // Only take a record at least as new as this browser's: an older copy of the key file
+        // must not be able to hand a retired key back to the extension.
+        if (carries) {
+          const mine = await keyRecord();
+          const n = (r: AnyKeyRecord) => (isLegacy(r) ? 0 : r.counter);
+          if (!mine || n(rec) >= n(mine)) await setKeyRecord(rec);
+        }
       } catch { /* a half-written file; next time */ }
     }
 

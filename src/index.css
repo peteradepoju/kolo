@@ -105,3 +105,16 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* The recovery kit is meant to leave the screen and live on paper, so printing shows it alone. */
+@media print {
+  body[data-print="kit"] * { visibility: hidden; }
+  body[data-print="kit"] .print-kit, body[data-print="kit"] .print-kit * { visibility: visible; }
+  body[data-print="kit"] .print-kit {
+    position: absolute; left: 0; top: 0; width: 100%;
+    background: #fff !important; color: #111 !important; border: 0 !important; padding: 0 !important;
+  }
+  body[data-print="kit"] .print-kit .no-print { display: none !important; }
+  :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  @page { margin: 20mm; }
+}

@@ -1,7 +1,7 @@
 import { api, getToken, signOut } from "./common/auth";
 import { lock, sessionKey, touch, unlock } from "./common/session";
 import { items, keyRecord, saveItem } from "./common/store";
-import { matches } from "./common/match";
+import { matches, REFUSAL_TEXT, refuseToFill } from "./common/match";
 import { sync } from "./common/sync";
 import { generatePassword } from "../../src/lib/crypto";
 import type { Item } from "../../src/lib/model";
@@ -52,12 +52,19 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
     }
     case "signOut": { await signOut(); return state(); }
     case "forPage": {
+      const refused = refuseToFill(msg.url);
+      if (refused) return { refused, why: REFUSAL_TEXT[refused] };
       const list = matches(await items(), msg.url);
       return list.map(e => ({ id: e.id, title: e.item.title, username: e.item.fields.username ?? "", hasTotp: !!e.item.fields.totp }));
     }
     case "fill": {
+      const tab = await api.tabs.get(msg.tabId).catch(() => null);
+      // Check the page again at the moment of filling: it may have navigated since the popup
+      // listed it, and the password must never land anywhere but the site it belongs to.
+      const refused = tab?.url ? refuseToFill(tab.url) : "not-a-web-page";
+      if (refused) return { ok: false, why: REFUSAL_TEXT[refused] };
       const entry = (await items()).find(e => e.id === msg.id);
-      if (!entry) return { ok: false };
+      if (!entry || !matches([entry], tab!.url!).length) return { ok: false, why: "That login isn't saved for this site." };
       await touch();
       await api.tabs.sendMessage(msg.tabId, {
         type: "kolo-fill",

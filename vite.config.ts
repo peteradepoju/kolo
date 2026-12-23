@@ -9,7 +9,9 @@ const base = process.env.BASE_PATH ?? "/kolo/";
 export default defineConfig({
   base,
   plugins: [react(), tailwindcss()],
-  define: { __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 16).replace("T", " ")) },
+  // The build must be reproducible, so that the hashes GitHub prints can be checked against the
+  // hashes of the code your browser is running. A clock in the output would make that impossible.
+  define: { __APP_VERSION__: JSON.stringify((process.env.GITHUB_SHA ?? "dev").slice(0, 7)) },
   build: { target: "es2022", sourcemap: false, chunkSizeWarningLimit: 900 },
   test: { environment: "node", include: ["src/**/*.test.ts"], setupFiles: ["src/test-setup.ts"] },
 } as never);
