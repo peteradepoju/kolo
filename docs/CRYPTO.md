@@ -114,6 +114,28 @@ password's SHA-1 hash sent to Have I Been Pwned. The page's Content-Security-Pol
 those hosts and no others. Kolo does not fetch site icons: asking a favicon service for them would
 hand over a list of every site you keep a password for.
 
+## Checking the build
+
+Every build writes `build.json` — the SHA-256 of each file it produced — and the workflow prints a
+fingerprint over those hashes onto the run's summary page, where the person who pushed cannot
+quietly rewrite it. **Settings → Verify this build** re-fetches each file, hashes what the browser
+actually received, and shows the same fingerprint. The two should match for ever.
+
+The build is reproducible, so you can make the comparison yourself rather than taking the log's
+word for it. Three things go into the output besides the source: the commit, the path it is served
+at, and the Google client ID, which is public and is compiled in deliberately — a swapped one would
+send your sign-in to someone else's Google app, and the verify screen shows which one this copy
+carries.
+
+```bash
+git checkout <the commit the app reports>
+GITHUB_SHA=<that commit> BASE_PATH=/kolo/ VITE_GOOGLE_CLIENT_ID=<the id the app shows> npm ci && npm run build
+```
+
+The fingerprint printed at the end should equal the one in the Actions summary and the one in the
+app. What this cannot do is stop a bad build from being published: it makes one detectable, by you,
+before you type your master password into it.
+
 ## Primitives, and what they come from
 
 | Purpose | Primitive | Implementation |

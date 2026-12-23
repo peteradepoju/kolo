@@ -1,8 +1,11 @@
 import { CheckCircle2, ExternalLink, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { buildFingerprint, type Verdict, verifyBuild } from "../lib/integrity";
+import { clientId } from "../lib/google";
 import { copyPlain } from "../lib/clipboard";
 import { Button, Modal, Spinner } from "./ui";
+
+const built = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
 export function VerifyBuild({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -49,8 +52,17 @@ export function VerifyBuild({ open, onClose }: { open: boolean; onClose: () => v
 
           {verdict.info && (
             <dl className="mt-3 space-y-1 text-[12px] text-muted">
-              <div className="flex gap-2"><dt className="w-16 shrink-0 text-faint">Commit</dt><dd className="secret truncate">{verdict.info.commit}</dd></div>
-              <div className="flex gap-2"><dt className="w-16 shrink-0 text-faint">Built</dt><dd>{verdict.info.builtAt}</dd></div>
+              <div className="flex gap-2"><dt className="w-20 shrink-0 text-faint">Commit</dt><dd className="secret truncate">{verdict.info.commit}</dd></div>
+              <div className="flex gap-2"><dt className="w-20 shrink-0 text-faint">Built</dt><dd>{verdict.info.builtAt}</dd></div>
+              {/* A swapped client ID would send your Google sign-in to someone else's app, so it
+                  is worth being able to see which one this copy asks with. */}
+              <div className="flex gap-2">
+                <dt className="w-20 shrink-0 text-faint">Signs in as</dt>
+                <dd className="secret truncate">{clientId() || "no client ID — Drive is off"}</dd>
+              </div>
+              {built && clientId() !== built && (
+                <div className="flex gap-2"><dt className="w-20 shrink-0 text-faint" /><dd className="text-warning">This device overrides the client ID the build carries.</dd></div>
+              )}
             </dl>
           )}
 
@@ -62,6 +74,9 @@ export function VerifyBuild({ open, onClose }: { open: boolean; onClose: () => v
             </ul>
           )}
 
+          <p className="mt-4 text-[11.5px] text-faint">
+            To rebuild this yourself and compare: <span className="secret">GITHUB_SHA=&lt;commit&gt; BASE_PATH={import.meta.env.BASE_URL} VITE_GOOGLE_CLIENT_ID=&lt;the id above&gt; npm ci &amp;&amp; npm run build</span>
+          </p>
           <a href="https://github.com/peteradepoju/kolo/actions" target="_blank" rel="noreferrer noopener"
             className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline">
             <ExternalLink size={14} /> Open the build logs on GitHub
