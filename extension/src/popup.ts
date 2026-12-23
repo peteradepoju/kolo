@@ -7,7 +7,7 @@ const api = (globalThis as unknown as { browser?: typeof chrome }).browser ?? ch
 const app = document.getElementById("app")!;
 const send = <T>(msg: Message) => api.runtime.sendMessage(msg) as Promise<T>;
 
-interface State { unlocked: boolean; hasVault: boolean; signedIn: boolean; account: string; clientId: string; syncedAt: number | null }
+interface State { unlocked: boolean; hasVault: boolean; signedIn: boolean; account: string; clientId: string; syncedAt: number | null; passkeys: boolean }
 interface Hit { id: string; title: string; username: string; hasTotp: boolean }
 
 type Props = Record<string, unknown> & { class?: string };
@@ -116,6 +116,8 @@ async function page() {
     wrap.append(el("p", { class: "muted" }, "Open a website to fill a login."));
   }
 
+  wrap.append(await passkeySwitch());
+
   // The generator, for the moment you are making a new account.
   const out = el("div", { class: "gen" }, "");
   const make = async () => { out.textContent = (await send<{ password: string }>({ type: "generate" })).password; };
@@ -127,6 +129,29 @@ async function page() {
     out,
   );
   return wrap;
+}
+
+/**
+ * Turning this on makes Kolo answer every WebAuthn request in this browser — Chrome's own
+ * passkeys and any plugged-in security key included. That is how the API works; it is not
+ * something Kolo can narrow. So it is off until asked, and says so plainly.
+ */
+async function passkeySwitch() {
+  const state = await send<State>({ type: "state" });
+  const row = el("div", { class: "card", style: "padding:10px" });
+  const label = el("div", { class: "muted" },
+    state.passkeys
+      ? "Kolo is answering passkey requests in this browser."
+      : "Let Kolo hold passkeys for sites. While on, it answers every passkey request here, including Chrome's own and any security key.");
+  const button = el("button", { class: state.passkeys ? "wide" : "primary wide" }, state.passkeys ? "Stop handling passkeys" : "Handle passkeys") as HTMLButtonElement;
+  button.onclick = async () => {
+    button.disabled = true;
+    const r = await send<{ on: boolean; error?: string }>({ type: "passkeys", on: !state.passkeys });
+    if (r.error) row.append(el("p", { class: "err" }, r.error));
+    void render();
+  };
+  row.append(el("div", { class: "title", style: "font-size:13px;font-weight:500;margin-bottom:4px" }, "Passkeys"), label, el("div", { style: "height:8px" }), button);
+  return row;
 }
 
 function footer(state: State) {

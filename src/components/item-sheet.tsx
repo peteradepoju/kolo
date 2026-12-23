@@ -1,4 +1,4 @@
-import { Check, Clock, Copy, Download, ExternalLink, Eye, EyeOff, FileText, Film, Image as ImageIcon, Pencil, Plus, RefreshCw, Star, Trash2, X } from "lucide-react";
+import { Check, Clock, Copy, Download, ExternalLink, Eye, EyeOff, FileText, Film, Image as ImageIcon, Pencil, Plus, RefreshCw, ShieldCheck, Star, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { copySecret } from "../lib/clipboard";
 import { generatePassword, strength } from "../lib/crypto";
@@ -49,6 +49,7 @@ function View({ id, item, onClose }: { id: string; item: Item; onClose: () => vo
       </div>
 
       <div className="space-y-2 p-4">
+        {item.kind === "passkey" && item.passkey && <PasskeyPanel passkey={item.passkey} />}
         {defs.map(f => <FieldView key={f.key} def={f} value={item.fields[f.key]} />)}
         {!defs.length && !item.files?.length && <p className="py-6 text-center text-[13px] text-muted">Nothing saved here yet. Tap the pencil to fill it in.</p>}
 
@@ -81,6 +82,31 @@ function View({ id, item, onClose }: { id: string; item: Item; onClose: () => vo
         )}
       </div>
       <Viewer file={viewing} onClose={() => setViewing(null)} />
+    </div>
+  );
+}
+
+/**
+ * A passkey has nothing to copy: the private half never leaves the vault, and the extension is
+ * what proves you hold it. So this shows what it is and where it works, and nothing to type.
+ */
+function PasskeyPanel({ passkey }: { passkey: NonNullable<Item["passkey"]> }) {
+  const when = (n?: number) => (n ? new Date(n).toLocaleDateString() : "never");
+  return (
+    <div className="rounded-xl border border-accent/30 bg-accent-soft p-3">
+      <p className="flex items-center gap-2 text-[13px] font-medium text-accent-strong dark:text-accent">
+        <ShieldCheck size={15} /> Passkey — nothing to type, nothing to phish
+      </p>
+      <dl className="mt-2 space-y-1 text-[12.5px] text-muted">
+        <div className="flex gap-2"><dt className="w-24 shrink-0 text-faint">Site</dt><dd className="truncate">{passkey.rpId}</dd></div>
+        <div className="flex gap-2"><dt className="w-24 shrink-0 text-faint">Account</dt><dd className="truncate">{passkey.userName || passkey.userDisplayName || "—"}</dd></div>
+        <div className="flex gap-2"><dt className="w-24 shrink-0 text-faint">Made</dt><dd>{when(passkey.createdAt)}</dd></div>
+        <div className="flex gap-2"><dt className="w-24 shrink-0 text-faint">Last used</dt><dd>{when(passkey.lastUsedAt)}</dd></div>
+        <div className="flex gap-2"><dt className="w-24 shrink-0 text-faint">Sign-ins</dt><dd className="tabular">{passkey.counter}</dd></div>
+      </dl>
+      <p className="mt-2 text-[11.5px] text-faint">
+        Works wherever this vault is, through the Kolo extension. Deleting it here means that site can no longer sign you in with it.
+      </p>
     </div>
   );
 }

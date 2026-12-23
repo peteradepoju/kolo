@@ -41,6 +41,10 @@ does not protect you from.
   pages served over plain HTTP, refuses names written in another alphabet, and checks the tab again
   at the moment of filling in case it navigated after you opened the popup.
 
+- **Phishing, if you use passkeys.** A passkey signs over the origin that asked, and Kolo refuses
+  any site whose `rpId` doesn't match the one it was made for. A copied link to a look-alike domain
+  gets nothing, because there is no password to type in the first place.
+
 ## It does not protect you against
 
 - **A forgotten master password.** There is no recovery, no reset, no escrow. That is the point, but
@@ -62,6 +66,10 @@ does not protect you from.
   **Settings → Verify this build** re-hashes the code actually running in your tab and shows the
   same fingerprint. If the two ever differ, do not unlock. Keep the repository's access tight, and
   2FA on your GitHub account.
+- **Other WebAuthn credentials, while Kolo is handling passkeys.** Chrome's proxy API is
+  all-or-nothing: with it attached, Kolo answers every passkey request in that browser, so passkeys
+  stored in Chrome itself and security keys stop being offered until you switch it off. That is why
+  it is off by default.
 - **Shoulder surfing and the clipboard.** Copied secrets are cleared after 30 seconds, but other
   apps can read the clipboard during that time.
 - **A dependency turning hostile.** Kolo keeps few of them and none in the crypto path beyond

@@ -31,7 +31,8 @@ Live: https://peteradepoju.github.io/kolo/
 | If it goes wrong | A printed recovery kit opens the vault without the password; replacing the vault key re-encrypts everything, so a key copied off a lost device stops working |
 | Sync | Your own Drive, device by device, merged field by field — no edit is lost and a delete never comes back |
 | Bring and take | Import from LastPass, Bitwarden, 1Password and Chrome; restore a Selah vault export; encrypted backups; a readable CSV when you need to leave |
-| Extension | Chrome, Edge and Firefox: fills logins and offers to save new ones, with its own unlock |
+| Extension | Chrome, Edge and Firefox: fills logins and offers to save new ones, with its own unlock; refuses plain HTTP and look-alike domains |
+| Passkeys | Kolo can be your passkey provider in Chrome and Edge: sites register against your vault, and the key syncs with everything else (off until you switch it on) |
 | Everywhere | Installs as an app, works offline, light and dark |
 
 ## How it is put together

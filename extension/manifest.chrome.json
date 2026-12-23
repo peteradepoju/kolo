@@ -8,7 +8,8 @@
     "alarms",
     "identity",
     "activeTab",
-    "scripting"
+    "scripting",
+    "webAuthenticationProxy"
   ],
   "host_permissions": [
     "https://www.googleapis.com/*",
@@ -41,5 +42,6 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
-  }
+  },
+  "minimum_chrome_version": "115"
 }

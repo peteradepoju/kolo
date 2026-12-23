@@ -3,6 +3,7 @@ import { lock, sessionKey, touch, unlock } from "./common/session";
 import { items, keyRecord, saveItem } from "./common/store";
 import { matches, REFUSAL_TEXT, refuseToFill } from "./common/match";
 import { sync } from "./common/sync";
+import { attach, detach, listen, passkeysOn, setPasskeys } from "./common/webauthn";
 import { generatePassword } from "../../src/lib/crypto";
 import type { Item } from "../../src/lib/model";
 
@@ -20,12 +21,14 @@ export type Message =
   | { type: "fill"; id: string; tabId: number }
   | { type: "save"; url: string; username: string; password: string; id?: string }
   | { type: "generate"; length?: number }
+  | { type: "passkeys"; on?: boolean }
   | { type: "touch" };
 
 async function state() {
   const [key, rec, token, store] = await Promise.all([sessionKey(), keyRecord(), getToken(false), api.storage.local.get(["account", "syncedAt", "clientId"])]);
   return {
     unlocked: !!key,
+    passkeys: await passkeysOn(),
     hasVault: !!rec,
     signedIn: !!token || !!store.account,
     account: (store.account as string) ?? "",
@@ -87,6 +90,11 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
       return { ok: true };
     }
     case "generate": return { password: generatePassword(msg.length ?? 20) };
+    case "passkeys": {
+      if (msg.on === undefined) return { on: await passkeysOn() };
+      const r = await setPasskeys(msg.on);
+      return { ...r, state: await state() };
+    }
     default: {
       void sender;
       return { ok: false };
@@ -103,6 +111,11 @@ api.alarms.onAlarm.addListener(a => {
   if (a.name === "lock") void lock();
   if (a.name === "sync") void sync();
 });
+
+// Answering passkey requests has to be set up every time the worker starts, and Chrome only
+// routes them here while Kolo is attached — which it only is when you have switched it on.
+listen();
+void passkeysOn().then(on => { if (on) void attach(); else void detach(); });
 
 api.runtime.onInstalled.addListener(() => {
   api.alarms.create("sync", { periodInMinutes: 15 });

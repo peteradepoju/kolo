@@ -1,7 +1,7 @@
 // What a vault item is. Everything in `Item` is encrypted before it is stored or synced:
 // the title and the kind included, so even the shape of your vault stays private.
 
-export type Kind = "login" | "card" | "identity" | "recovery" | "note" | "file";
+export type Kind = "login" | "card" | "identity" | "recovery" | "note" | "file" | "passkey";
 
 export interface StoredFile {
   id: string;            // the name of the encrypted blob in Drive and on the device
@@ -23,6 +23,8 @@ export interface PastValue { value: string; at: number }
 
 export interface Item {
   kind: Kind;
+  /** For a passkey: the key pair itself, sealed inside the item like everything else. */
+  passkey?: Passkey;
   title: string;
   fav?: boolean;
   folder?: string;
@@ -36,6 +38,8 @@ export interface Item {
   /** Left out of the password-health report on purpose ("I know, it's a throwaway"). */
   skipHealth?: boolean;
 }
+
+import type { Passkey } from "./passkeys";
 
 export const HISTORY_MAX = 12;
 
@@ -69,15 +73,17 @@ export const SECRET_FIELD: Record<Kind, string | null> = {
   recovery: "codes",
   note: null,
   file: null,
+  passkey: null,
 };
 
-export const KINDS: { kind: Kind; label: string; hint: string }[] = [
+export const KINDS: { kind: Kind; label: string; hint: string; madeByExtension?: boolean }[] = [
   { kind: "login", label: "Password", hint: "A website or app login, with its 2FA codes" },
   { kind: "card", label: "Bank card", hint: "Card number, expiry, CVV, PIN" },
   { kind: "identity", label: "ID & documents", hint: "NIN, BVN, passport, licence — with photos" },
   { kind: "recovery", label: "Recovery codes", hint: "Backup codes, passkey and seed-phrase backups" },
   { kind: "note", label: "Secure note", hint: "Anything private, in writing" },
   { kind: "file", label: "Photos & files", hint: "Private pictures, videos, documents" },
+  { kind: "passkey", label: "Passkey", hint: "Sign in with no password at all", madeByExtension: true },
 ];
 
 export interface FieldDef {
@@ -123,6 +129,8 @@ export const FIELDS: Record<Kind, FieldDef[]> = {
   ],
   note: [{ key: "body", label: "Note", multiline: true }],
   file: [{ key: "notes", label: "Notes", multiline: true }],
+  // A passkey has no fields to type: the extension makes it and the item sheet shows what it is.
+  passkey: [{ key: "notes", label: "Notes", multiline: true }],
 };
 
 export const emptyItem = (kind: Kind): Item => ({ kind, title: "", fields: {}, createdAt: Date.now() });
@@ -141,6 +149,7 @@ export function subtitle(i: Item): string {
     case "recovery": return f.service ?? "";
     case "note": return (f.body ?? "").replace(/\s+/g, " ").slice(0, 70);
     case "file": return `${i.files?.length ?? 0} file${i.files?.length === 1 ? "" : "s"}`;
+    case "passkey": return [i.passkey?.userName, i.passkey?.rpId].filter(Boolean).join(" · ");
   }
 }
 

@@ -66,3 +66,19 @@ install it yourself:
 
 Each build also attaches the zips to the GitHub Actions run, so you can download them rather than
 building locally.
+
+## 5. Passkeys (Chrome and Edge)
+
+Open the Kolo popup and press **Handle passkeys**. From then on, a site that asks for a passkey
+gets one from your vault, and signing in happens there too.
+
+Two things worth knowing before you switch it on:
+
+- While Kolo is handling passkeys it answers **every** WebAuthn request in that browser, including
+  Chrome's own saved passkeys and any security key you plug in. Chrome's API has no way to take
+  only some, so passkeys you made before Kolo will not be offered until you switch it off again.
+- The vault has to be unlocked at the moment a site asks. If it is locked, the site is told no and
+  the Kolo icon shows a red `!`; unlock and try the site again.
+
+Firefox has no equivalent API, so this part is Chrome and Edge only. Filling passwords works in
+Firefox as usual.

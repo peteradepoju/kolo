@@ -117,7 +117,9 @@ export function NewMenu({ onPick }: { onPick: (k: Kind) => void }) {
     <Popover align="end" trigger={({ toggle }) => <Button variant="primary" onClick={toggle}><Plus size={16} /> New</Button>}>
       {close => (
         <>
-          {KINDS.map(k => (
+          {/* A passkey is made by the site asking for one, through the extension — there is
+              nothing to type here, so it isn't offered as something to add by hand. */}
+          {KINDS.filter(k => !k.madeByExtension).map(k => (
             <MenuItem key={k.kind} icon={<KindIcon kind={k.kind} size={16} />} onClick={() => { close(); onPick(k.kind); }}>
               <span className="block">{k.label}</span>
               <span className="block text-[11.5px] text-faint">{k.hint}</span>
