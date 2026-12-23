@@ -52,7 +52,7 @@ jobs:
             echo "it should show the same fingerprint. If it doesn't, don't unlock your vault."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
       - name: Keep the browser extension with this build
